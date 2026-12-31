@@ -1,0 +1,19 @@
+services:
+  - type: web
+    name: recoveriq
+    runtime: node
+    plan: free
+    buildCommand: npm ci && npm run build && npm run db:migrate && npm run db:seed
+    startCommand: npm run start
+    healthCheckPath: /login
+    envVars:
+      - key: NODE_ENV
+        value: production
+      - key: MODEL_MODE
+        value: mock
+      - key: DATABASE_URL
+        sync: false
+      - key: RECOVERIQ_ACCESS_PASSWORD
+        sync: false
+      - key: RECOVERIQ_SESSION_SECRET
+        generateValue: true
