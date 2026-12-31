@@ -5,6 +5,9 @@
 
 import { closeDb, getDb } from '../src/db/client.ts';
 import { createSchema } from '../src/db/schema.ts';
+import { loadLocalEnv } from './load-env.ts';
+
+loadLocalEnv();
 import { assertSeedMatchesScenarios, resetDemo } from '../src/db/seed.ts';
 import { SIM_START } from '../src/domain/scenarios.ts';
 

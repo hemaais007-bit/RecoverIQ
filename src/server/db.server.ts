@@ -30,13 +30,21 @@ export async function getServerDb(): Promise<Db> {
   if (process.env.NODE_ENV !== 'production' && process.env.RECOVERIQ_DEV_PGLITE === '1') {
     const g = globalThis as GlobalWithDevDb;
     if (!g[DEV_DB_KEY]) {
-      g[DEV_DB_KEY] = (async () => {
+      const startup = (async () => {
         // Dynamic import so the production runtime never loads PGlite unless explicitly enabled.
         const { createTestDb } = await import('../db/test-db.ts');
         const testDb = await createTestDb();
         await resetDemo(testDb.db);
         return testDb.db;
       })();
+      g[DEV_DB_KEY] = startup;
+      try {
+        return await startup;
+      } catch (error) {
+        // Do not cache a rejected startup promise; the next request can try again.
+        if (g[DEV_DB_KEY] === startup) delete g[DEV_DB_KEY];
+        throw error;
+      }
     }
     return g[DEV_DB_KEY];
   }

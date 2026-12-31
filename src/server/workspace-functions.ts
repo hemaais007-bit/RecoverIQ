@@ -1,5 +1,4 @@
 import { createServerFn } from '@tanstack/react-start';
-import { z } from 'zod';
 import {
   getApprovalsData,
   getAuditData,
@@ -11,42 +10,47 @@ import {
   getShellData,
 } from './workspace.ts';
 import { getServerDb } from './db.server.ts';
-
-const CaseWorkspaceInput = z.object({
-  caseId: z.string().trim().min(1).max(80).optional(),
-});
+import { assertAccess } from './auth.server.ts';
+import { CaseWorkspaceInput } from './contracts.ts';
 
 export const getShellDataFn = createServerFn({ method: 'GET' }).handler(async () => {
+  await assertAccess();
   const db = await getServerDb();
   return getShellData(db);
 });
 
 export const getDashboardFn = createServerFn({ method: 'GET' }).handler(async () => {
+  await assertAccess();
   const db = await getServerDb();
   return getDashboardData(db);
 });
 
 export const getApprovalsFn = createServerFn({ method: 'GET' }).handler(async () => {
+  await assertAccess();
   const db = await getServerDb();
   return getApprovalsData(db);
 });
 
 export const getCustomersFn = createServerFn({ method: 'GET' }).handler(async () => {
+  await assertAccess();
   const db = await getServerDb();
   return getCustomersData(db);
 });
 
 export const getPaymentsFn = createServerFn({ method: 'GET' }).handler(async () => {
+  await assertAccess();
   const db = await getServerDb();
   return getPaymentsData(db);
 });
 
 export const getAuditFn = createServerFn({ method: 'GET' }).handler(async () => {
+  await assertAccess();
   const db = await getServerDb();
   return getAuditData(db);
 });
 
 export const getSettingsFn = createServerFn({ method: 'GET' }).handler(async () => {
+  await assertAccess();
   const db = await getServerDb();
   return getSettingsData(db);
 });
@@ -54,6 +58,7 @@ export const getSettingsFn = createServerFn({ method: 'GET' }).handler(async () 
 export const getCaseWorkspaceFn = createServerFn({ method: 'GET' })
   .validator((input: unknown) => CaseWorkspaceInput.parse(input ?? {}))
   .handler(async ({ data }) => {
+    await assertAccess();
     const db = await getServerDb();
     return getCaseWorkspace(db, data.caseId);
   });

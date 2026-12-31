@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
-import { Link, useNavigate, useRouterState } from '@tanstack/react-router';
+import { Link, useNavigate, useRouter, useRouterState } from '@tanstack/react-router';
+import { useServerFn } from '@tanstack/react-start';
 import {
   Activity,
   Bell,
@@ -11,6 +12,7 @@ import {
   CreditCard,
   LayoutDashboard,
   ListChecks,
+  LogOut,
   Menu,
   Moon,
   ReceiptIndianRupee,
@@ -26,6 +28,8 @@ import {
   type LucideIcon,
 } from 'lucide-react';
 import type { ShellData } from '../server/workspace.ts';
+import { DEMO_OPERATOR } from '../domain/demo.ts';
+import { logoutFn } from '../server/auth-functions.ts';
 import { formatPaise } from '../domain/money.ts';
 import { formatDateTime, humanize } from '../lib/format.ts';
 
@@ -178,9 +182,12 @@ function useClickOutside<T extends HTMLElement>(onOutside: () => void) {
   return ref;
 }
 
-function Topbar({ shell, isAiRoute }: { shell: ShellData; isAiRoute: boolean }) {
+function Topbar({ shell, isAiRoute, gateEnabled }: { shell: ShellData; isAiRoute: boolean; gateEnabled: boolean }) {
   const pathname = useRouterState({ select: (state) => state.location.pathname });
+  const router = useRouter();
   const navigate = useNavigate();
+  const logoutApi = useServerFn(logoutFn);
+  const [loggingOut, setLoggingOut] = useState(false);
   const [mobileOpen, setMobileOpen] = useState(false);
   const [search, setSearch] = useState('');
   const [searchOpen, setSearchOpen] = useState(false);
@@ -260,6 +267,18 @@ function Topbar({ shell, isAiRoute }: { shell: ShellData; isAiRoute: boolean }) 
       setSearchOpen(false);
       setSearch('');
       void navigate({ to: '/payments', search: { q: firstInvoice.id } });
+    }
+  }
+
+  async function handleLogout() {
+    if (loggingOut) return;
+    setLoggingOut(true);
+    try {
+      await logoutApi();
+      await router.invalidate();
+      await navigate({ to: '/login' });
+    } finally {
+      setLoggingOut(false);
     }
   }
 
@@ -552,9 +571,9 @@ function Topbar({ shell, isAiRoute }: { shell: ShellData; isAiRoute: boolean }) 
                 <div className="panel absolute right-0 top-[calc(100%+8px)] z-50 w-64 p-2 shadow-[var(--shadow-float)]">
                   <div className="px-2.5 py-2">
                     <p className="text-xs font-semibold text-[var(--text)]">Ops Operator</p>
-                    <p className="mt-0.5 text-[11px] text-[var(--muted)]">ops@recoveriq.demo</p>
+                    <p className="mt-0.5 text-[11px] text-[var(--muted)]">{DEMO_OPERATOR}</p>
                     <p className="mt-1.5 text-[10px] leading-relaxed text-[var(--muted)]">
-                      Fixed demo operator. No login or role switching in this single-tenant build.
+                      Fixed demo operator. No individual accounts or role switching in this single-tenant build.
                     </p>
                   </div>
                   <div className="my-1 border-t border-[var(--border)]" />
@@ -570,6 +589,17 @@ function Topbar({ shell, isAiRoute }: { shell: ShellData; isAiRoute: boolean }) 
                     <CircleDollarSign className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
                     Simulated billing only. No live transactions.
                   </div>
+                  {gateEnabled && (
+                    <button
+                      type="button"
+                      onClick={() => void handleLogout()}
+                      disabled={loggingOut}
+                      className="mt-1 flex w-full items-center gap-2 rounded-lg px-2.5 py-2 text-xs font-medium text-[var(--text)] transition-colors hover:bg-[var(--surface-2)] disabled:opacity-60"
+                    >
+                      <LogOut className="h-3.5 w-3.5 text-[var(--muted)]" aria-hidden="true" />
+                      {loggingOut ? 'Signing out…' : 'Sign out of workspace'}
+                    </button>
+                  )}
                 </div>
               )}
             </div>
@@ -580,7 +610,7 @@ function Topbar({ shell, isAiRoute }: { shell: ShellData; isAiRoute: boolean }) 
   );
 }
 
-export function AppShell({ shell, children }: { shell: ShellData; children: ReactNode }) {
+export function AppShell({ shell, children, gateEnabled = false }: { shell: ShellData; children: ReactNode; gateEnabled?: boolean }) {
   const pathname = useRouterState({ select: (state) => state.location.pathname });
   const isAiRoute = pathname.startsWith('/agent');
   const [collapsed, setCollapsed] = useState(false);
@@ -620,7 +650,7 @@ export function AppShell({ shell, children }: { shell: ShellData; children: Reac
           />
         </aside>
         <div className="flex min-w-0 flex-1 flex-col">
-          <Topbar shell={shell} isAiRoute={isAiRoute} />
+          <Topbar shell={shell} isAiRoute={isAiRoute} gateEnabled={gateEnabled} />
           <main className="mx-auto w-full max-w-[1560px] flex-1 px-3 py-4 sm:px-5 sm:py-6 lg:px-7 lg:py-7">
             {children}
           </main>

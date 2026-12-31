@@ -128,6 +128,8 @@ cp .env.example .env
 # Edit .env as needed
 ```
 
+The Node scripts (`db:migrate`, `db:seed`, `demo`) load `.env` when it exists. A missing `.env` is ignored so hosts can inject environment variables directly. Shell variables that are already set take precedence over `.env` values.
+
 ## Environment variables
 
 | Variable | Purpose |
@@ -137,6 +139,9 @@ cp .env.example .env
 | `XAI_API_KEY` | Required only when `MODEL_MODE=live`. Server-side only. |
 | `XAI_MODEL` | Optional Grok model name for live mode (default `grok-4.5`). |
 | `RECOVERIQ_DEV_PGLITE` | Development-only opt-in. Set to `1` to use an in-memory PGlite database seeded on first use. Disabled in production. |
+| `RECOVERIQ_ACCESS_PASSWORD` | Optional shared-password gate for the workspace and sensitive server functions. When set, visitors must sign in. In production the gate fails closed until this is set. |
+| `RECOVERIQ_SESSION_SECRET` | Optional server-side signing key for the access-gate cookie. If unset, the key is derived from the access password. |
+| `PORT` / `HOST` | Optional production server binding for `npm run start` (defaults `3000` / `0.0.0.0`). |
 
 ## Database setup
 
@@ -152,6 +157,29 @@ The schema is created by `src/db/schema.ts`. Migrations are forward-compatible `
 ### Local in-memory demo (no PostgreSQL server)
 
 Set `RECOVERIQ_DEV_PGLITE=1` and `MODEL_MODE=mock` in development. The database is seeded in memory when the server starts and resets when it restarts.
+
+## Public demo access gate
+
+The shared-password gate is optional in local development and required for a public deployment.
+
+- Set `RECOVERIQ_ACCESS_PASSWORD` on the server. Never put the password in client code or commit it.
+- Set `RECOVERIQ_SESSION_SECRET` to a separate random value when possible. Changing either value invalidates old sessions.
+- When the password is set, visitors are redirected to `/login`. All workspace reads and every mutating server function require a valid signed session cookie.
+- The session cookie is `HttpOnly`, `SameSite=Lax`, `Path=/`, expires after 12 hours, and uses `Secure` in production.
+- In production (`NODE_ENV=production`) without `RECOVERIQ_ACCESS_PASSWORD`, sensitive server functions fail closed and the login page explains that the gate is not configured.
+- In local development without the password, the private workflow stays open with no login screen.
+- Use the profile menu to sign out. The fixed operator identity (`ops@recoveriq.demo`) is still used for audit grants; the gate does not add per-user accounts or roles.
+
+## Production start
+
+```bash
+npm run build
+npm run db:migrate
+npm run db:seed
+NODE_ENV=production DATABASE_URL=... MODEL_MODE=mock RECOVERIQ_ACCESS_PASSWORD=... RECOVERIQ_SESSION_SECRET=... npm run start
+```
+
+`npm run start` runs `scripts/serve.mjs`. It serves the built client assets from `dist/client` and forwards requests to the built server bundle. Set `PORT` and `HOST` if your host requires them. PGlite is disabled in production.
 
 ## Test instructions
 
@@ -177,6 +205,9 @@ RECOVERIQ_DEV_PGLITE=1 MODEL_MODE=mock npm run dev
 
 # Or with PostgreSQL configured in .env:
 MODEL_MODE=mock npm run dev
+
+# Public demo with the shared-password gate:
+RECOVERIQ_DEV_PGLITE=1 MODEL_MODE=mock RECOVERIQ_ACCESS_PASSWORD=your-long-password npm run dev
 ```
 
 Open the local URL shown by Vite. The workspace has nine screens:
@@ -223,19 +254,19 @@ The full case record (policy checks, action ledger, review tasks, trace) is pres
 
 ### Planned / not implemented
 
-- User authentication and role-based authorization. The demo uses a fixed operator identity, and server functions are reachable by anyone who can reach the app.
+- Individual user accounts and role-based authorization. The shared-password gate protects the workspace and server functions, but the demo still uses a fixed operator identity and has no per-user roles.
 - Multi-case assignment and team workload routing
 - Live payment processor, messaging provider and email delivery
 - Editable workspace or policy settings. Policy limits live in `src/domain/policy/config.ts`, so the Settings screen is a read-only reference.
 - Saved notification preferences. The notification panel is derived from open review tasks and outbox records that need reconciliation.
-- Production deployment configuration (for example Vercel, containers, CI)
+- Hosting-specific deployment files (for example Vercel or container manifests, CI). A dependency-free Node start wrapper is included (`npm run start`).
 - Multi-tenant isolation and real-time collaboration
 - Real PostgreSQL server verification in every environment; the schema is written for PostgreSQL, and tests run on PGlite.
 
 ## Known limitations
 
 - This is a single-tenant demo with simulated billing, simulated messages, simulated concessions and a simulated clock.
-- There is no authentication. Do not expose the app publicly without adding access control.
+- There are no individual accounts or roles. Public deployments should set `RECOVERIQ_ACCESS_PASSWORD`; without it, sensitive server functions are open in development and fail closed when `NODE_ENV=production`.
 - The live Grok path requires an `XAI_API_KEY` and has not been exercised offline; `MODEL_MODE=mock` is the reliable demo mode.
 - The demo database is deterministic and resettable; use **Reset demo data** to return to the seeded baseline.
 - The Settings screen is a read-only reference. It does not modify the policy kernel or save changes.

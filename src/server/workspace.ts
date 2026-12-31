@@ -12,6 +12,7 @@ import { getSimNow } from '../db/clock.ts';
 import { getRecoverySummary, type RecoverySummary } from '../orchestrator/recovery.ts';
 import { POLICY } from '../domain/policy/config.ts';
 import { APPROVAL_TASK_REASONS, isApprovalTaskReason, type ActionType } from '../domain/types.ts';
+import { DEMO_OPERATOR, MESSAGE_TEMPLATES } from '../domain/demo.ts';
 import type { ActionTerms } from '../domain/policy/terms.ts';
 import {
   actionTypeLabel,
@@ -811,7 +812,7 @@ export async function getApprovalsData(db: Db): Promise<ApprovalsData> {
     createdAt: row.created_at,
   }));
 
-  return { simNow, pending, history, operator: 'ops@recoveriq.demo' };
+  return { simNow, pending, history, operator: DEMO_OPERATOR };
 }
 
 export async function getCustomersData(db: Db): Promise<CustomersData> {
@@ -964,14 +965,18 @@ export async function getPaymentsData(db: Db): Promise<PaymentsData> {
   const cases = await db.selectFrom('cases').select(['id', 'invoice_id']).execute();
   const actions = await db
     .selectFrom('proposed_actions')
-    .select(['id', 'case_id', 'invoice_id', 'type', 'terms', 'status'])
+    .select(['id', 'case_id', 'customer_id', 'invoice_id', 'type', 'terms', 'status'])
     .execute();
   const outbox = await db.selectFrom('outbox').select(['action_id', 'status', 'attempts', 'last_error']).execute();
+  const customerRows = await db.selectFrom('customers').select(['id', 'name']).execute();
   const actionById = new Map(actions.map((action) => [action.id, action]));
+  const customerNameById = new Map(customerRows.map((row) => [row.id, row.name]));
 
   const payments: PaymentRow[] = paymentRows.map((row) => {
     const action = row.action_id ? actionById.get(row.action_id) : undefined;
-    const caseRow = cases.find((item) => item.invoice_id === row.invoice_id);
+    const caseRow = action
+      ? cases.find((item) => item.id === action.case_id)
+      : cases.find((item) => item.invoice_id === row.invoice_id);
     return {
       id: row.id,
       customerId: row.customer_id,
@@ -994,12 +999,11 @@ export async function getPaymentsData(db: Db): Promise<PaymentsData> {
   const retries: RetryScheduleRow[] = actions
     .filter((action) => action.type === 'retry_payment' && action.terms.type === 'retry_payment')
     .map((action) => {
-      const customer = paymentRows.find((row) => row.invoice_id === action.invoice_id);
       const entry = outbox.find((item) => item.action_id === action.id);
       return {
         actionId: action.id,
         caseId: action.case_id,
-        customerName: customer?.customer_name ?? 'Unknown customer',
+        customerName: customerNameById.get(action.customer_id) ?? 'Unknown customer',
         invoiceId: action.invoice_id,
         retryAt: action.terms.type === 'retry_payment' ? action.terms.retryAt : '',
         status: action.status,
@@ -1025,6 +1029,7 @@ export async function getAuditData(db: Db): Promise<AuditData> {
       'agent_traces.case_id',
       'agent_traces.step',
       'agent_traces.actor',
+      'agent_traces.input',
       'agent_traces.decision',
       'agent_traces.reason',
       'agent_traces.duration_ms',
@@ -1062,15 +1067,23 @@ export async function getAuditData(db: Db): Promise<AuditData> {
 
   const rows: AuditRow[] = [];
   for (const trace of traces) {
-    const action = trace.actor === 'human' || trace.step === 'human_decision'
-      ? actions.find((item) => item.case_id === trace.case_id && item.type === 'human_review')
-      : undefined;
+    const inputActionId =
+      trace.input && typeof trace.input === 'object' && 'actionId' in trace.input && typeof trace.input.actionId === 'string'
+        ? trace.input.actionId
+        : null;
+    const action = inputActionId ? actionById.get(inputActionId) : undefined;
     rows.push({
       id: `trace:${trace.id}`,
       at: trace.created_at,
       event: trace.step.replaceAll('_', ' '),
       actor: trace.actor,
-      action: action ? actionTypeLabel(action.type) : trace.step === 'kernel' ? 'Policy evaluation' : trace.step.replaceAll('_', ' '),
+      action: action
+        ? actionTypeLabel(action.type)
+        : trace.step === 'kernel'
+          ? 'Policy evaluation'
+          : trace.actor === 'human'
+            ? 'Operator action'
+            : trace.step.replaceAll('_', ' '),
       status: trace.decision ?? '—',
       referenceId: trace.id,
       caseId: trace.case_id,
@@ -1121,9 +1134,9 @@ export async function getSettingsData(db: Db): Promise<SettingsData> {
     workspace: {
       name: 'RecoverIQ demo workspace',
       currency: 'INR (₹)',
-      operator: 'ops@recoveriq.demo',
+      operator: DEMO_OPERATOR,
       authNote:
-        'Single-tenant demo. There is no login or role system, so access management cannot be changed here.',
+        'Single-tenant demo with a fixed operator identity. A shared-password access gate can protect the workspace; individual roles and member management do not exist.',
     },
     policy: {
       fraudFailureCodes: [...POLICY.fraudFailureCodes],
@@ -1141,12 +1154,7 @@ export async function getSettingsData(db: Db): Promise<SettingsData> {
       approvalTaskReasons: [...APPROVAL_TASK_REASONS],
       countedStatuses: [...POLICY.countedStatuses],
     },
-    messageTemplates: [
-      { type: 'payment_reminder', label: 'Payment reminder' },
-      { type: 'card_update_request', label: 'Card update request' },
-      { type: 'discount_offer', label: 'Discount offer' },
-      { type: 'plan_change_offer', label: 'Plan change offer' },
-    ],
+    messageTemplates: MESSAGE_TEMPLATES.map((template) => ({ ...template })),
     counts: {
       customers: customers.length,
       invoices: invoices.length,
@@ -1167,16 +1175,31 @@ export async function getSettingsData(db: Db): Promise<SettingsData> {
 export async function getCaseWorkspace(
   db: Db,
   caseId?: string,
-): Promise<{ simNow: string; cases: WorkspaceCase[]; detail: CaseDetailModel | null; selectedCaseId: string | null }> {
+): Promise<{
+  simNow: string;
+  cases: WorkspaceCase[];
+  detail: CaseDetailModel | null;
+  selectedCaseId: string | null;
+  requestedCaseId: string | null;
+  caseNotFound: boolean;
+}> {
   const simNow = await getSimNow(db);
   const cases = await loadWorkspaceCases(db, simNow);
-  const selected =
-    (caseId ? cases.find((item) => item.id === caseId) : undefined) ??
-    cases.find((item) => item.status !== 'closed') ??
-    cases[0] ??
-    null;
+  const requestedCaseId = caseId?.trim() || null;
+  const matched = requestedCaseId ? cases.find((item) => item.id === requestedCaseId) : undefined;
+  const caseNotFound = requestedCaseId !== null && !matched;
+  const selected = caseNotFound
+    ? null
+    : (matched ?? cases.find((item) => item.status !== 'closed') ?? cases[0] ?? null);
   const detail = selected ? await buildCaseDetail(db, selected.id) : null;
-  return { simNow, cases, detail, selectedCaseId: selected?.id ?? null };
+  return {
+    simNow,
+    cases,
+    detail,
+    selectedCaseId: selected?.id ?? null,
+    requestedCaseId,
+    caseNotFound,
+  };
 }
 
 /** Human-readable helpers shared by server and client pages. */

@@ -15,6 +15,7 @@ import { Route as ApprovalsRouteImport } from './routes/approvals'
 import { Route as AuditRouteImport } from './routes/audit'
 import { Route as CustomersRouteImport } from './routes/customers'
 import { Route as DecisionRouteImport } from './routes/decision'
+import { Route as LoginRouteImport } from './routes/login'
 import { Route as PaymentsRouteImport } from './routes/payments'
 import { Route as QueueRouteImport } from './routes/queue'
 import { Route as SettingsRouteImport } from './routes/settings'
@@ -50,6 +51,11 @@ const DecisionRoute = DecisionRouteImport.update({
   path: '/decision',
   getParentRoute: () => rootRouteImport,
 } as any)
+const LoginRoute = LoginRouteImport.update({
+  id: '/login',
+  path: '/login',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const PaymentsRoute = PaymentsRouteImport.update({
   id: '/payments',
   path: '/payments',
@@ -78,6 +84,7 @@ export interface FileRoutesByFullPath {
   '/audit': typeof AuditRoute
   '/customers': typeof CustomersRoute
   '/decision': typeof DecisionRoute
+  '/login': typeof LoginRoute
   '/payments': typeof PaymentsRoute
   '/queue': typeof QueueRoute
   '/settings': typeof SettingsRoute
@@ -90,6 +97,7 @@ export interface FileRoutesByTo {
   '/audit': typeof AuditRoute
   '/customers': typeof CustomersRoute
   '/decision': typeof DecisionRoute
+  '/login': typeof LoginRoute
   '/payments': typeof PaymentsRoute
   '/queue': typeof QueueRoute
   '/settings': typeof SettingsRoute
@@ -103,6 +111,7 @@ export interface FileRoutesById {
   '/audit': typeof AuditRoute
   '/customers': typeof CustomersRoute
   '/decision': typeof DecisionRoute
+  '/login': typeof LoginRoute
   '/payments': typeof PaymentsRoute
   '/queue': typeof QueueRoute
   '/settings': typeof SettingsRoute
@@ -117,6 +126,7 @@ export interface FileRouteTypes {
     | '/audit'
     | '/customers'
     | '/decision'
+    | '/login'
     | '/payments'
     | '/queue'
     | '/settings'
@@ -129,6 +139,7 @@ export interface FileRouteTypes {
     | '/audit'
     | '/customers'
     | '/decision'
+    | '/login'
     | '/payments'
     | '/queue'
     | '/settings'
@@ -141,6 +152,7 @@ export interface FileRouteTypes {
     | '/audit'
     | '/customers'
     | '/decision'
+    | '/login'
     | '/payments'
     | '/queue'
     | '/settings'
@@ -154,6 +166,7 @@ export interface RootRouteChildren {
   AuditRoute: typeof AuditRoute
   CustomersRoute: typeof CustomersRoute
   DecisionRoute: typeof DecisionRoute
+  LoginRoute: typeof LoginRoute
   PaymentsRoute: typeof PaymentsRoute
   QueueRoute: typeof QueueRoute
   SettingsRoute: typeof SettingsRoute
@@ -204,6 +217,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof DecisionRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/login': {
+      id: '/login'
+      path: '/login'
+      fullPath: '/login'
+      preLoaderRoute: typeof LoginRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/payments': {
       id: '/payments'
       path: '/payments'
@@ -242,6 +262,7 @@ const rootRouteChildren: RootRouteChildren = {
   AuditRoute: AuditRoute,
   CustomersRoute: CustomersRoute,
   DecisionRoute: DecisionRoute,
+  LoginRoute: LoginRoute,
   PaymentsRoute: PaymentsRoute,
   QueueRoute: QueueRoute,
   SettingsRoute: SettingsRoute,

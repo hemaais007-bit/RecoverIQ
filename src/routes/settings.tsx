@@ -331,8 +331,9 @@ function SettingsPage() {
                   </div>
                   <p className="mt-2.5 flex gap-2 text-[10.5px] leading-relaxed text-[var(--muted)]">
                     <CircleAlert className="mt-0.5 h-3.5 w-3.5 shrink-0 text-[var(--warning)]" aria-hidden="true" />
-                    There is no user table, login flow or role system in this single-tenant build. Member invitations and
-                    role changes are not available; this screen does not offer disabled controls that would pretend otherwise.
+                    There is no user table or individual role system in this single-tenant build. An optional shared-password
+                    access gate can protect the workspace, but member invitations and role changes are not available. This
+                    screen does not offer disabled controls that would pretend otherwise.
                   </p>
                 </div>
                 <div>

@@ -7,7 +7,8 @@
  * MODEL_MODE must be set explicitly; the script never chooses a model for you.
  * Nothing here talks to Stripe or sends real messages/payments.
  */
-import { createPostgresDb, closeDb } from '../src/db/client.ts';
+import { closeDb, getDb } from '../src/db/client.ts';
+import type { Db } from '../src/db/schema.ts';
 import { resetDemo } from '../src/db/seed.ts';
 import { createSchema } from '../src/db/schema.ts';
 import { getSimNow } from '../src/db/clock.ts';
@@ -16,6 +17,9 @@ import {
   markInvoicePaid,
   runScenario,
 } from '../src/orchestrator/index.ts';
+import { loadLocalEnv } from './load-env.ts';
+
+loadLocalEnv();
 
 function line(title: string): void {
   console.log(`\n=== ${title} ===`);
@@ -44,7 +48,7 @@ async function main(): Promise<void> {
   }
   const usePglite = process.argv.includes('--pglite') || !process.env.DATABASE_URL;
 
-  let db: Awaited<ReturnType<typeof createPostgresDb>>;
+  let db: Db;
   let close: () => Promise<void>;
   if (usePglite) {
     const { createTestDb } = await import('../src/db/test-db.ts');
@@ -52,7 +56,7 @@ async function main(): Promise<void> {
     db = testDb.db;
     close = testDb.close;
   } else {
-    db = createPostgresDb(process.env.DATABASE_URL as string);
+    db = getDb();
     await createSchema(db);
     close = closeDb;
   }

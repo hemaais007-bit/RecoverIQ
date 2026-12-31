@@ -5,6 +5,9 @@
 
 import { closeDb, getDb } from '../src/db/client.ts';
 import { createSchema } from '../src/db/schema.ts';
+import { loadLocalEnv } from './load-env.ts';
+
+loadLocalEnv();
 
 async function main(): Promise<void> {
   const db = getDb();

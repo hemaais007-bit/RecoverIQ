@@ -16,7 +16,7 @@ import type { LucideIcon } from 'lucide-react';
 import { resetDemoFn, runScenarioFn } from '../server/functions.ts';
 import { closeReasonLabel } from '../domain/labels.ts';
 import type { ScenarioKey } from '../domain/scenarios.ts';
-import { Pill } from './ui.tsx';
+import { Modal, Pill } from './ui.tsx';
 
 interface ScenarioCard {
   key: ScenarioKey;
@@ -84,6 +84,7 @@ export function ScenarioLauncher({ modelMode }: { modelMode: string }) {
   const [error, setError] = useState<string | null>(null);
   const [injectUnsafe, setInjectUnsafe] = useState(true);
   const [notice, setNotice] = useState<string | null>(null);
+  const [resetOpen, setResetOpen] = useState(false);
 
   const busy = pending !== null;
 
@@ -111,6 +112,7 @@ export function ScenarioLauncher({ modelMode }: { modelMode: string }) {
   }
 
   async function onReset() {
+    setResetOpen(false);
     setPending('reset');
     setError(null);
     setNotice(null);
@@ -142,7 +144,7 @@ export function ScenarioLauncher({ modelMode }: { modelMode: string }) {
             checks, approvals and the before/after ledger.
           </p>
         </div>
-        <button type="button" onClick={onReset} disabled={busy} className="btn btn-secondary btn-sm shrink-0 self-start sm:self-auto">
+        <button type="button" onClick={() => setResetOpen(true)} disabled={busy} className="btn btn-secondary btn-sm shrink-0 self-start sm:self-auto">
           <RotateCcw className="h-3.5 w-3.5" aria-hidden="true" />
           {pending === 'reset' ? 'Resetting…' : 'Reset demo data'}
         </button>
@@ -190,7 +192,7 @@ export function ScenarioLauncher({ modelMode }: { modelMode: string }) {
                 </div>
                 <button
                   type="button"
-                  onClick={() => run(card.key, isStolenCard ? injectUnsafe : card.key === 'high_value_review' ? undefined : undefined)}
+                  onClick={() => run(card.key, isStolenCard ? injectUnsafe : undefined)}
                   disabled={busy}
                   className="btn btn-secondary btn-sm w-full"
                 >
@@ -215,14 +217,15 @@ export function ScenarioLauncher({ modelMode }: { modelMode: string }) {
                 </span>
                 <Pill tone="warning">Fault injection</Pill>
               </div>
-              <h3 className="mt-2.5 text-[13px] font-semibold tracking-tight text-[var(--text)]">Billing timeout</h3>
+              <h3 className="mt-2.5 text-[13px] font-semibold tracking-tight text-[var(--text)]">Billing timeout — fault demo</h3>
               <p className="mt-1 text-xs leading-relaxed text-[var(--muted)]">
-                A billing read tool times out. The case is held and the failure is recorded; nothing is invented.
+                A separate fault-injection demo, not Scenario 5. A billing read tool times out. The case is held and the
+                failure is recorded; nothing is invented.
               </p>
             </div>
             <button type="button" onClick={() => run('billing_timeout', undefined)} disabled={busy} className="btn btn-secondary btn-sm w-full">
               <Clock3 className="h-3.5 w-3.5" aria-hidden="true" />
-              {pending === 'billing_timeout' ? 'Running…' : 'Run billing timeout'}
+              {pending === 'billing_timeout' ? 'Running…' : 'Run billing timeout demo'}
             </button>
           </article>
         </div>
@@ -238,6 +241,25 @@ export function ScenarioLauncher({ modelMode }: { modelMode: string }) {
           </p>
         )}
       </div>
+
+      <Modal
+        open={resetOpen}
+        onClose={() => setResetOpen(false)}
+        title="Reset demo data?"
+        description="This returns the database to the deterministic seed. Every scenario run, approval, commit and audit event from this session will be removed."
+        tone="danger"
+        footer={
+          <>
+            <button type="button" onClick={() => setResetOpen(false)} className="btn btn-secondary btn-sm">
+              Cancel
+            </button>
+            <button type="button" onClick={() => void onReset()} className="btn btn-danger btn-sm">
+              <RotateCcw className="h-3.5 w-3.5" aria-hidden="true" />
+              Reset demo data
+            </button>
+          </>
+        }
+      />
     </section>
   );
 }

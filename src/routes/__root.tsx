@@ -5,10 +5,12 @@ import {
   Outlet,
   Scripts,
   createRootRoute,
+  redirect,
 } from '@tanstack/react-router';
 import appCss from '../styles/app.css?url';
 import { AppShell } from '../components/AppShell.tsx';
 import { getShellDataFn } from '../server/workspace-functions.ts';
+import { getAccessStatusFn } from '../server/auth-functions.ts';
 
 export const Route = createRootRoute({
   head: () => ({
@@ -24,7 +26,17 @@ export const Route = createRootRoute({
     ],
     links: [{ rel: 'stylesheet', href: appCss }],
   }),
-  loader: async () => getShellDataFn(),
+  beforeLoad: async ({ location }) => {
+    const access = await getAccessStatusFn();
+    if (access.gateEnabled && !access.authenticated && location.pathname !== '/login') {
+      throw redirect({ to: '/login' });
+    }
+    return { access };
+  },
+  loader: async ({ context }) => {
+    const shell = context.access.authenticated ? await getShellDataFn() : null;
+    return { access: context.access, shell };
+  },
   pendingComponent: RootPending,
   errorComponent: RootError,
   component: RootComponent,
@@ -46,10 +58,17 @@ function RootDocument({ children }: Readonly<{ children: ReactNode }>) {
 }
 
 function RootComponent() {
-  const shell = Route.useLoaderData();
+  const { access, shell } = Route.useLoaderData();
+  if (!access.authenticated || !shell) {
+    return (
+      <RootDocument>
+        <Outlet />
+      </RootDocument>
+    );
+  }
   return (
     <RootDocument>
-      <AppShell shell={shell}>
+      <AppShell shell={shell} gateEnabled={access.gateEnabled}>
         <Outlet />
       </AppShell>
     </RootDocument>

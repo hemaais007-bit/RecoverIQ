@@ -1,6 +1,4 @@
 import { createServerFn } from '@tanstack/react-start';
-import { z } from 'zod';
-import { SCENARIO_KEYS } from '../domain/scenarios.ts';
 import {
   commitCase,
   decideReviewTask,
@@ -17,27 +15,15 @@ import { errorMessage } from '../tools/errors.ts';
 import { toJsonValue } from '../domain/json.ts';
 import { buildCaseDetail, buildCaseList } from './case-detail.ts';
 import { getServerDb, usingDevPglite } from './db.server.ts';
+import { DEMO_OPERATOR } from '../domain/demo.ts';
+import { assertAccess } from './auth.server.ts';
+import { ActionIdInput, CaseIdInput, DecideTaskInput, InvoiceIdInput, RunScenarioInput } from './contracts.ts';
 
 /**
  * Server functions are the only entry points from the browser into the
  * database and orchestrator. Inputs are validated with Zod; domain errors are
  * returned as { ok: false, error } so the UI can show them inline.
  */
-
-const CaseIdInput = z.object({ caseId: z.string().trim().min(1).max(80) });
-const InvoiceIdInput = z.object({ invoiceId: z.string().trim().min(1).max(80) });
-const ActionIdInput = z.object({ actionId: z.string().trim().min(1).max(80) });
-const DecideTaskInput = z.object({
-  taskId: z.string().trim().min(1).max(80),
-  decision: z.enum(['approved', 'rejected']),
-  reason: z.string().trim().max(500).optional(),
-});
-/** Fixed operator identity for this single-tenant demo; callers cannot spoof it. */
-const DEMO_OPERATOR = 'ops@recoveriq.demo';
-const RunScenarioInput = z.object({
-  scenarioKey: z.enum(SCENARIO_KEYS),
-  injectUnsafe: z.boolean().optional(),
-});
 
 export type ActionResult<T> = { ok: true; data: T } | { ok: false; error: string };
 
@@ -46,6 +32,7 @@ function fail(error: unknown): { ok: false; error: string } {
 }
 
 export const listCasesFn = createServerFn({ method: 'GET' }).handler(async () => {
+  await assertAccess();
   const db = await getServerDb();
   const cases = await buildCaseList(db);
   const summary = await getRecoverySummary(db);
@@ -60,6 +47,7 @@ export const listCasesFn = createServerFn({ method: 'GET' }).handler(async () =>
 export const getCaseDetailFn = createServerFn({ method: 'GET' })
   .validator((input: unknown) => CaseIdInput.parse(input))
   .handler(async ({ data }) => {
+    await assertAccess();
     const db = await getServerDb();
     return buildCaseDetail(db, data.caseId);
   });
@@ -68,6 +56,7 @@ export const runScenarioFn = createServerFn({ method: 'POST' })
   .validator((input: unknown) => RunScenarioInput.parse(input))
   .handler(async ({ data }) => {
     try {
+      await assertAccess();
       const db = await getServerDb();
       const result = await runScenario(db, data.scenarioKey, { injectUnsafe: data.injectUnsafe });
       return { ok: true as const, data: { caseId: result.caseId, status: result.status, closeReason: result.closeReason } };
@@ -80,6 +69,7 @@ export const commitCaseFn = createServerFn({ method: 'POST' })
   .validator((input: unknown) => CaseIdInput.parse(input))
   .handler(async ({ data }) => {
     try {
+      await assertAccess();
       const db = await getServerDb();
       const result = await commitCase(db, data.caseId);
       return { ok: true as const, data: result };
@@ -92,6 +82,7 @@ export const markInvoicePaidFn = createServerFn({ method: 'POST' })
   .validator((input: unknown) => InvoiceIdInput.parse(input))
   .handler(async ({ data }) => {
     try {
+      await assertAccess();
       const db = await getServerDb();
       const result = await markInvoicePaid(db, { invoiceId: data.invoiceId });
       return { ok: true as const, data: result };
@@ -104,6 +95,7 @@ export const reconcileActionFn = createServerFn({ method: 'POST' })
   .validator((input: unknown) => ActionIdInput.parse(input))
   .handler(async ({ data }) => {
     try {
+      await assertAccess();
       const db = await getServerDb();
       const result = await reconcileAction(db, data.actionId);
       return {
@@ -124,6 +116,7 @@ export const decideReviewTaskFn = createServerFn({ method: 'POST' })
   .validator((input: unknown) => DecideTaskInput.parse(input))
   .handler(async ({ data }) => {
     try {
+      await assertAccess();
       const db = await getServerDb();
       const result = await decideReviewTask(db, {
         taskId: data.taskId,
@@ -152,6 +145,7 @@ export const decideReviewTaskFn = createServerFn({ method: 'POST' })
 
 export const advanceSimClockFn = createServerFn({ method: 'POST' }).handler(async () => {
   try {
+    await assertAccess();
     const db = await getServerDb();
     const now = await advanceSimDays(db, SIM_STEP_DAYS);
     const dispatch = await dispatchOutbox(db, { now });
@@ -166,6 +160,7 @@ export const advanceSimClockFn = createServerFn({ method: 'POST' }).handler(asyn
 
 export const resetDemoFn = createServerFn({ method: 'POST' }).handler(async () => {
   try {
+    await assertAccess();
     const db = await getServerDb();
     await resetDemo(db);
     return { ok: true as const, data: { reset: true } };

@@ -207,6 +207,30 @@ function DecisionPage() {
   const navigate = useNavigate();
   const detail = data.detail;
 
+  if (data.caseNotFound) {
+    return (
+      <div className="space-y-5">
+        <PageHeader
+          eyebrow="Decision Center"
+          title="Decision Center"
+          description="Review the stored recommendation and deterministic policy decision for a case."
+        />
+        <div className="panel p-5">
+          <EmptyState
+            icon={Scale}
+            title="Case not found"
+            description={`No stored case matches "${data.requestedCaseId ?? ''}". It may not exist or may have been removed by a demo reset.`}
+            action={
+              <Link to="/decision" className="btn btn-primary btn-sm">
+                Open the latest case
+              </Link>
+            }
+          />
+        </div>
+      </div>
+    );
+  }
+
   if (!detail) {
     return (
       <div className="space-y-5">

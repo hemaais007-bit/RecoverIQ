@@ -505,6 +505,30 @@ function AgentPage() {
   const detail = data.detail;
   const summary = data.cases.find((item) => item.id === data.selectedCaseId) ?? null;
 
+  if (data.caseNotFound) {
+    return (
+      <div className="space-y-5">
+        <PageHeader
+          eyebrow="AI Agent Workspace"
+          title="Recovery intelligence console"
+          description="The dark workspace shows stored investigation state for the selected case."
+        />
+        <div className="glass-dark rounded-2xl p-5 text-[#F8FAFC]">
+          <EmptyState
+            icon={BrainCircuit}
+            title="Case not found"
+            description={`No stored case matches "${data.requestedCaseId ?? ''}". It may not exist or may have been removed by a demo reset.`}
+            action={
+              <Link to="/agent" className="btn btn-sm bg-[#60A5FA] text-[#08101F] hover:bg-[#7db6fb]">
+                Open the latest case
+              </Link>
+            }
+          />
+        </div>
+      </div>
+    );
+  }
+
   if (!detail || !summary) {
     return (
       <div className="space-y-5">
