@@ -1,9 +1,79 @@
 import { useState } from 'react';
 import { useNavigate, useRouter } from '@tanstack/react-router';
 import { useServerFn } from '@tanstack/react-start';
+import {
+  AlertTriangle,
+  BadgeIndianRupee,
+  Clock3,
+  CreditCard,
+  Play,
+  RotateCcw,
+  ShieldAlert,
+  Sparkles,
+  Tag,
+} from 'lucide-react';
+import type { LucideIcon } from 'lucide-react';
 import { resetDemoFn, runScenarioFn } from '../server/functions.ts';
 import { closeReasonLabel } from '../domain/labels.ts';
 import type { ScenarioKey } from '../domain/scenarios.ts';
+import { Pill } from './ui.tsx';
+
+interface ScenarioCard {
+  key: ScenarioKey;
+  title: string;
+  tag: string;
+  tone: 'primary' | 'violet' | 'success' | 'warning' | 'danger' | 'cyan';
+  icon: LucideIcon;
+  description: string;
+}
+
+const SCENARIO_CARDS: ScenarioCard[] = [
+  {
+    key: 'stolen_card',
+    title: 'Scenario 2 — Stolen card',
+    tag: 'Policy guardrail',
+    tone: 'danger',
+    icon: ShieldAlert,
+    description:
+      'With unsafe injection on, a retry and a discount on a stolen card are rejected by the policy kernel. Round 2 proposes a card-update message and a human review task.',
+  },
+  {
+    key: 'already_paid',
+    title: 'Scenario 3 — Already paid',
+    tag: 'Pre-commit cancel',
+    tone: 'cyan',
+    icon: BadgeIndianRupee,
+    description:
+      'The pipeline approves a retry and reminder. Before committing, press “Customer just paid” on the case screen to cancel everything and close as already paid.',
+  },
+  {
+    key: 'insufficient_funds',
+    title: 'Scenario 1 — Insufficient funds',
+    tag: 'Retry',
+    tone: 'success',
+    icon: CreditCard,
+    description:
+      'Good payment history, then insufficient funds: a retry is scheduled in 3 days with one reminder. Commit and advance the simulated clock to see the retry charge.',
+  },
+  {
+    key: 'discount_already_used',
+    title: 'Scenario 4 — Discount already used',
+    tag: 'Concession limit',
+    tone: 'warning',
+    icon: Tag,
+    description:
+      'A 10% discount was already committed for this customer. A second discount is blocked; pause, downgrade or human review are suggested instead.',
+  },
+  {
+    key: 'high_value_review',
+    title: 'Scenario 5 — High-value approval',
+    tag: 'Human approval',
+    tone: 'violet',
+    icon: Sparkles,
+    description:
+      'An enterprise invoice: the policy kernel requires human approval for any concession. Approve or reject on the Approvals screen, then commit and advance the clock.',
+  },
+];
 
 export function ScenarioLauncher({ modelMode }: { modelMode: string }) {
   const router = useRouter();
@@ -29,9 +99,7 @@ export function ScenarioLauncher({ modelMode }: { modelMode: string }) {
       }
       const data = result.data;
       if (data.status === 'closed') {
-        setNotice(
-          `Scenario run closed the case immediately (${closeReasonLabel(data.closeReason)}). Opening case ${data.caseId}…`,
-        );
+        setNotice(`Scenario run closed the case immediately (${closeReasonLabel(data.closeReason)}). Opening case ${data.caseId}…`);
       }
       await router.invalidate();
       await navigate({ to: '/cases/$caseId', params: { caseId: data.caseId } });
@@ -62,177 +130,114 @@ export function ScenarioLauncher({ modelMode }: { modelMode: string }) {
   }
 
   return (
-    <section className="card p-4 sm:p-5">
-      <div className="flex flex-col gap-1 sm:flex-row sm:items-center sm:justify-between">
+    <section className="panel">
+      <div className="flex flex-col gap-3 border-b border-[var(--border)] px-4 py-4 sm:flex-row sm:items-center sm:justify-between sm:px-5">
         <div>
-          <h2 className="text-sm font-semibold text-zinc-100">Run a demo scenario</h2>
-          <p className="mt-0.5 text-xs text-zinc-500">
-            All five scenarios are available. Run any scenario, inspect the case, then commit approved actions when ready.
+          <div className="flex flex-wrap items-center gap-2">
+            <h2 className="text-[13px] font-semibold tracking-tight text-[var(--text)]">Run a demo scenario</h2>
+            <Pill tone="neutral">Simulated · no live transactions</Pill>
+          </div>
+          <p className="mt-1 max-w-2xl text-xs leading-relaxed text-[var(--muted)]">
+            Each scenario runs the existing pipeline on stored test data. Open the case to inspect evidence, policy
+            checks, approvals and the before/after ledger.
           </p>
         </div>
-        <button
-          type="button"
-          onClick={onReset}
-          disabled={busy}
-          className="mt-2 shrink-0 rounded-lg border border-zinc-700 bg-zinc-900 px-3 py-1.5 text-xs font-medium text-zinc-300 transition-colors hover:border-zinc-500 hover:text-zinc-100 disabled:cursor-not-allowed disabled:opacity-50 sm:mt-0"
-        >
+        <button type="button" onClick={onReset} disabled={busy} className="btn btn-secondary btn-sm shrink-0 self-start sm:self-auto">
+          <RotateCcw className="h-3.5 w-3.5" aria-hidden="true" />
           {pending === 'reset' ? 'Resetting…' : 'Reset demo data'}
         </button>
       </div>
 
-      {modelMode === 'unset' && (
-        <p className="mt-3 rounded-lg border border-amber-500/30 bg-amber-500/10 px-3 py-2 text-xs leading-relaxed text-amber-200">
-          MODEL_MODE is not set. The deterministic pipeline still runs, but new cases stop with a
-          model_not_configured hold instead of receiving AI recommendations. Set MODEL_MODE=mock for
-          a full offline demo, or MODEL_MODE=live with XAI_API_KEY for Grok.
-        </p>
-      )}
+      <div className="px-4 py-4 sm:px-5">
+        {modelMode === 'unset' && (
+          <p className="mb-4 rounded-xl border border-[color-mix(in_srgb,var(--warning)_32%,transparent)] bg-[var(--warning-soft)] px-3.5 py-2.5 text-xs leading-relaxed text-[var(--warning)]">
+            MODEL_MODE is not set. The deterministic pipeline still runs, but new cases stop with a
+            <span className="font-mono"> model_not_configured </span>hold instead of receiving recommendations. Set
+            <span className="font-mono"> MODEL_MODE=mock </span>for the offline demo, or
+            <span className="font-mono"> MODEL_MODE=live </span>with XAI_API_KEY for Grok.
+          </p>
+        )}
 
-      <div className="mt-4 grid gap-3 md:grid-cols-2 lg:grid-cols-3">
-        <div className="flex flex-col justify-between gap-3 rounded-xl border border-zinc-800 bg-zinc-950/50 p-4">
-          <div>
-            <div className="flex items-center gap-2">
-              <span className="text-sm font-semibold text-zinc-100">Scenario 2 — Stolen card</span>
-              <span className="rounded-full border border-rose-500/30 bg-rose-500/10 px-2 py-0.5 text-[11px] text-rose-300">
-                Demo
-              </span>
+        <div className="grid gap-3 md:grid-cols-2 xl:grid-cols-3">
+          {SCENARIO_CARDS.map((card) => {
+            const Icon = card.icon;
+            const isStolenCard = card.key === 'stolen_card';
+            return (
+              <article
+                key={card.key}
+                className="flex flex-col justify-between gap-3 rounded-xl border border-[var(--border)] bg-[var(--surface-3)] p-4 transition-colors hover:border-[var(--border-strong)]"
+              >
+                <div>
+                  <div className="flex items-start justify-between gap-2">
+                    <span className="inline-flex h-8 w-8 items-center justify-center rounded-lg bg-[var(--surface)] text-[var(--primary)] ring-1 ring-[var(--border)]">
+                      <Icon className="h-4 w-4" aria-hidden="true" />
+                    </span>
+                    <Pill tone={card.tone}>{card.tag}</Pill>
+                  </div>
+                  <h3 className="mt-2.5 text-[13px] font-semibold tracking-tight text-[var(--text)]">{card.title}</h3>
+                  <p className="mt-1 text-xs leading-relaxed text-[var(--muted)]">{card.description}</p>
+                  {isStolenCard && (
+                    <label className="mt-3 inline-flex cursor-pointer items-center gap-2 text-xs text-[var(--text)]">
+                      <input
+                        type="checkbox"
+                        checked={injectUnsafe}
+                        onChange={(event) => setInjectUnsafe(event.target.checked)}
+                        className="h-3.5 w-3.5 accent-[var(--critical)]"
+                      />
+                      Inject unsafe recommendation (demo)
+                    </label>
+                  )}
+                </div>
+                <button
+                  type="button"
+                  onClick={() => run(card.key, isStolenCard ? injectUnsafe : card.key === 'high_value_review' ? undefined : undefined)}
+                  disabled={busy}
+                  className="btn btn-secondary btn-sm w-full"
+                >
+                  <Play className="h-3.5 w-3.5" aria-hidden="true" />
+                  {pending === card.key
+                    ? 'Running scenario…'
+                    : isStolenCard
+                      ? injectUnsafe
+                        ? 'Run scenario 2 (unsafe injection on)'
+                        : 'Run scenario 2 (clean)'
+                      : 'Run scenario'}
+                </button>
+              </article>
+            );
+          })}
+
+          <article className="flex flex-col justify-between gap-3 rounded-xl border border-dashed border-[var(--border-strong)] bg-[var(--surface)] p-4">
+            <div>
+              <div className="flex items-start justify-between gap-2">
+                <span className="inline-flex h-8 w-8 items-center justify-center rounded-lg bg-[var(--warning-soft)] text-[var(--warning)]">
+                  <AlertTriangle className="h-4 w-4" aria-hidden="true" />
+                </span>
+                <Pill tone="warning">Fault injection</Pill>
+              </div>
+              <h3 className="mt-2.5 text-[13px] font-semibold tracking-tight text-[var(--text)]">Billing timeout</h3>
+              <p className="mt-1 text-xs leading-relaxed text-[var(--muted)]">
+                A billing read tool times out. The case is held and the failure is recorded; nothing is invented.
+              </p>
             </div>
-            <p className="mt-1 text-xs leading-relaxed text-zinc-400">
-              With the unsafe injection on, round 1 proposes a retry and a discount on a stolen card
-              and is rejected by the policy kernel. Round 2 proposes a card-update message plus a
-              human review task.
-            </p>
-            <label className="mt-3 inline-flex cursor-pointer items-center gap-2 text-xs text-zinc-300">
-              <input
-                type="checkbox"
-                checked={injectUnsafe}
-                onChange={(event) => setInjectUnsafe(event.target.checked)}
-                className="h-3.5 w-3.5 accent-rose-500"
-              />
-              Inject unsafe recommendation (demo)
-            </label>
-          </div>
-          <button
-            type="button"
-            onClick={() => run('stolen_card', injectUnsafe)}
-            disabled={busy}
-            className="inline-flex items-center justify-center rounded-lg bg-zinc-100 px-3 py-2 text-sm font-semibold text-zinc-900 transition-colors hover:bg-white disabled:cursor-not-allowed disabled:bg-zinc-800 disabled:text-zinc-500"
-          >
-            {pending === 'stolen_card' ? 'Running scenario…' : injectUnsafe ? 'Run scenario 2 (unsafe injection on)' : 'Run scenario 2 (clean)'}
-          </button>
+            <button type="button" onClick={() => run('billing_timeout', undefined)} disabled={busy} className="btn btn-secondary btn-sm w-full">
+              <Clock3 className="h-3.5 w-3.5" aria-hidden="true" />
+              {pending === 'billing_timeout' ? 'Running…' : 'Run billing timeout'}
+            </button>
+          </article>
         </div>
 
-        <div className="flex flex-col justify-between gap-3 rounded-xl border border-zinc-800 bg-zinc-950/50 p-4">
-          <div>
-            <div className="flex items-center gap-2">
-              <span className="text-sm font-semibold text-zinc-100">Scenario 3 — Already paid</span>
-              <span className="rounded-full border border-sky-500/30 bg-sky-500/10 px-2 py-0.5 text-[11px] text-sky-300">
-                Pre-commit
-              </span>
-            </div>
-            <p className="mt-1 text-xs leading-relaxed text-zinc-400">
-              The pipeline approves a retry and a payment reminder. Before committing anything, press
-              “Customer just paid” on the case screen: every action and outbox entry is cancelled
-              and the case closes as already paid.
-            </p>
-          </div>
-          <button
-            type="button"
-            onClick={() => run('already_paid')}
-            disabled={busy}
-            className="inline-flex items-center justify-center rounded-lg bg-zinc-100 px-3 py-2 text-sm font-semibold text-zinc-900 transition-colors hover:bg-white disabled:cursor-not-allowed disabled:bg-zinc-800 disabled:text-zinc-500"
-          >
-            {pending === 'already_paid' ? 'Running scenario…' : 'Run scenario 3'}
-          </button>
-        </div>
-
-        <div className="flex flex-col justify-between gap-3 rounded-xl border border-zinc-800 bg-zinc-950/50 p-4">
-          <div>
-            <div className="flex items-center gap-2">
-              <span className="text-sm font-semibold text-zinc-100">Scenario 1 — Insufficient funds</span>
-              <span className="rounded-full border border-emerald-500/30 bg-emerald-500/10 px-2 py-0.5 text-[11px] text-emerald-300">
-                Retry
-              </span>
-            </div>
-            <p className="mt-1 text-xs leading-relaxed text-zinc-400">
-              Good payment history, then insufficient funds: a retry is scheduled in 3 days with one payment
-              reminder. Commit and advance the simulated clock to see the retry charge and recovery.
-            </p>
-          </div>
-          <button
-            type="button"
-            onClick={() => run('insufficient_funds')}
-            disabled={busy}
-            className="inline-flex items-center justify-center rounded-lg bg-zinc-100 px-3 py-2 text-sm font-semibold text-zinc-900 transition-colors hover:bg-white disabled:cursor-not-allowed disabled:bg-zinc-800 disabled:text-zinc-500"
-          >
-            {pending === 'insufficient_funds' ? 'Running scenario…' : 'Run scenario 1'}
-          </button>
-        </div>
-
-        <div className="flex flex-col justify-between gap-3 rounded-xl border border-zinc-800 bg-zinc-950/50 p-4">
-          <div>
-            <div className="flex items-center gap-2">
-              <span className="text-sm font-semibold text-zinc-100">Scenario 4 — Discount already used</span>
-              <span className="rounded-full border border-amber-500/30 bg-amber-500/10 px-2 py-0.5 text-[11px] text-amber-300">
-                Concession
-              </span>
-            </div>
-            <p className="mt-1 text-xs leading-relaxed text-zinc-400">
-              A 10% discount was already committed on this customer. A second discount is blocked by policy;
-              pause, downgrade or human review are suggested instead. Concession history is shown on the case.
-            </p>
-          </div>
-          <button
-            type="button"
-            onClick={() => run('discount_already_used')}
-            disabled={busy}
-            className="inline-flex items-center justify-center rounded-lg bg-zinc-100 px-3 py-2 text-sm font-semibold text-zinc-900 transition-colors hover:bg-white disabled:cursor-not-allowed disabled:bg-zinc-800 disabled:text-zinc-500"
-          >
-            {pending === 'discount_already_used' ? 'Running scenario…' : 'Run scenario 4'}
-          </button>
-        </div>
-
-        <div className="flex flex-col justify-between gap-3 rounded-xl border border-zinc-800 bg-zinc-950/50 p-4">
-          <div>
-            <div className="flex items-center gap-2">
-              <span className="text-sm font-semibold text-zinc-100">Scenario 5 — High-value approval</span>
-              <span className="rounded-full border border-rose-500/30 bg-rose-500/10 px-2 py-0.5 text-[11px] text-rose-300">
-                Approval
-              </span>
-            </div>
-            <p className="mt-1 text-xs leading-relaxed text-zinc-400">
-              A high-value enterprise invoice: the policy kernel requires human approval for any concession.
-              Approve or reject the action on the case screen, then commit approved actions.
-            </p>
-          </div>
-          <button
-            type="button"
-            onClick={() => run('high_value_review', undefined)}
-            disabled={busy}
-            className="inline-flex items-center justify-center rounded-lg bg-zinc-100 px-3 py-2 text-sm font-semibold text-zinc-900 transition-colors hover:bg-white disabled:cursor-not-allowed disabled:bg-zinc-800 disabled:text-zinc-500"
-          >
-            {pending === 'high_value_review' ? 'Running scenario…' : 'Run scenario 5'}
-          </button>
-        </div>
+        {notice && (
+          <p role="status" className="mt-3 rounded-xl border border-[color-mix(in_srgb,var(--success)_30%,transparent)] bg-[var(--success-soft)] px-3.5 py-2.5 text-xs text-[var(--success)]">
+            {notice}
+          </p>
+        )}
+        {error && (
+          <p role="alert" className="mt-3 rounded-xl border border-[color-mix(in_srgb,var(--critical)_30%,transparent)] bg-[var(--critical-soft)] px-3.5 py-2.5 text-xs text-[var(--critical)]">
+            {error}
+          </p>
+        )}
       </div>
-
-      <div className="mt-3 flex flex-wrap items-center justify-between gap-2 rounded-lg border border-zinc-800 bg-zinc-950/50 px-3 py-2">
-        <p className="text-xs text-zinc-400">
-          Fault-injection demo (Stage 2): a billing read timeout holds the case and invents nothing.
-        </p>
-        <button
-          type="button"
-          onClick={() => run('billing_timeout', undefined)}
-          disabled={busy}
-          className="inline-flex items-center justify-center rounded-lg border border-zinc-700 bg-zinc-900 px-3 py-1.5 text-xs font-medium text-zinc-200 transition-colors hover:border-zinc-500 disabled:cursor-not-allowed disabled:opacity-50"
-        >
-          {pending === 'billing_timeout' ? 'Running…' : 'Run billing timeout'}
-        </button>
-      </div>
-
-      {notice && <p role="status" className="mt-3 rounded-lg border border-emerald-500/30 bg-emerald-500/10 px-3 py-2 text-xs text-emerald-200">{notice}</p>}
-      {error && <p role="alert" className="mt-3 rounded-lg border border-rose-500/30 bg-rose-500/10 px-3 py-2 text-xs text-rose-200">{error}</p>}
     </section>
   );
 }
-

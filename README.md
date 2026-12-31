@@ -179,13 +179,27 @@ RECOVERIQ_DEV_PGLITE=1 MODEL_MODE=mock npm run dev
 MODEL_MODE=mock npm run dev
 ```
 
-Open the local URL shown by Vite, then:
+Open the local URL shown by Vite. The workspace has nine screens:
 
-1. From the dashboard, run Scenario 1, commit approved actions, then press **Advance 3 days** to see the retry recover the invoice.
+| Screen | Route |
+| --- | --- |
+| Overview Dashboard | `/` |
+| Recovery Queue | `/queue` |
+| AI Agent Workspace (dark) | `/agent` |
+| Decision Center | `/decision` |
+| Approvals | `/approvals` |
+| Customers | `/customers` |
+| Payment Attempts | `/payments` |
+| Audit Trail | `/audit` |
+| Settings (read-only reference) | `/settings` |
+
+The full case record (policy checks, action ledger, review tasks, trace) is preserved at `/cases/$caseId`.
+
+1. From the Overview, run Scenario 1, commit approved actions on the case screen, then press **Advance 3 days** to see the retry recover the invoice.
 2. Run Scenario 2 with the unsafe injection on and inspect its rejected actions and policy checks.
 3. Run Scenario 3 and press **Customer just paid** before committing.
 4. Run Scenario 4 and inspect the rejected discount and concession history.
-5. Run Scenario 5, approve or reject the approval task on the case screen, then commit approved actions and advance the clock.
+5. Run Scenario 5, open **Approvals**, approve or reject the task in the confirmation dialog, then open the case, commit approved actions and advance the clock.
 6. Use the billing timeout fault button to see the case hold and rerun it after reset.
 
 ## Implemented vs planned
@@ -201,13 +215,19 @@ Open the local URL shown by Vite, then:
 - Simulated clock advancement
 - Recovery classification, recovery metrics and dashboard summary
 - Full audit trace and case ledger UI
+- Nine-screen workspace: Overview, Recovery Queue, dark AI Agent Workspace, Decision Center, Approvals, Customers, Payment Attempts, Audit Trail and read-only Settings
+- Global search, notifications derived from stored tasks and outbox rows, theme switcher, collapsible sidebar and responsive mobile navigation
+- Queue search, filters, sorting, pagination and expandable rows
+- Approval confirmation dialogs for approve and reject actions
 - Deterministic seed, schema creation and tests
 
 ### Planned / not implemented
 
 - User authentication and role-based authorization. The demo uses a fixed operator identity, and server functions are reachable by anyone who can reach the app.
-- Full review queue workspace and multi-case assignment
+- Multi-case assignment and team workload routing
 - Live payment processor, messaging provider and email delivery
+- Editable workspace or policy settings. Policy limits live in `src/domain/policy/config.ts`, so the Settings screen is a read-only reference.
+- Saved notification preferences. The notification panel is derived from open review tasks and outbox records that need reconciliation.
 - Production deployment configuration (for example Vercel, containers, CI)
 - Multi-tenant isolation and real-time collaboration
 - Real PostgreSQL server verification in every environment; the schema is written for PostgreSQL, and tests run on PGlite.
@@ -218,3 +238,7 @@ Open the local URL shown by Vite, then:
 - There is no authentication. Do not expose the app publicly without adding access control.
 - The live Grok path requires an `XAI_API_KEY` and has not been exercised offline; `MODEL_MODE=mock` is the reliable demo mode.
 - The demo database is deterministic and resettable; use **Reset demo data** to return to the seeded baseline.
+- The Settings screen is a read-only reference. It does not modify the policy kernel or save changes.
+- The model output schema has no confidence score field, so the Decision Center shows Confidence as “Not recorded” instead of inventing a score.
+- Customer risk and subscription status on the Customers screen are derived signals from stored invoices, payments and cases, not stored columns.
+- The AI Agent Workspace animation is decorative. The six workflow stages and status labels are derived from stored case records.
