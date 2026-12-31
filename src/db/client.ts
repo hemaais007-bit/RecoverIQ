@@ -8,13 +8,14 @@
 import { Kysely, PostgresDialect } from 'kysely';
 import { Pool } from 'pg';
 import type { Database, Db } from './schema.ts';
+import { JsonbSerializationPlugin } from './jsonb-plugin.ts';
 
 export function createPostgresDb(connectionString: string): Db {
   if (!connectionString) {
     throw new Error('DATABASE_URL is required to connect to PostgreSQL');
   }
   const pool = new Pool({ connectionString, max: 5 });
-  return new Kysely<Database>({ dialect: new PostgresDialect({ pool }) });
+  return new Kysely<Database>({ dialect: new PostgresDialect({ pool }), plugins: [new JsonbSerializationPlugin()] });
 }
 
 let cached: Db | null = null;

@@ -7,6 +7,7 @@
 import { PGlite } from '@electric-sql/pglite';
 import { Kysely, PGliteDialect } from 'kysely';
 import { createSchema, type Database, type Db } from './schema.ts';
+import { JsonbSerializationPlugin } from './jsonb-plugin.ts';
 
 export interface TestDb {
   db: Db;
@@ -18,7 +19,7 @@ export interface TestDb {
 export async function createTestDb(): Promise<TestDb> {
   const pglite = new PGlite();
   await pglite.waitReady;
-  const db = new Kysely<Database>({ dialect: new PGliteDialect({ pglite }) });
+  const db = new Kysely<Database>({ dialect: new PGliteDialect({ pglite }), plugins: [new JsonbSerializationPlugin()] });
   await createSchema(db);
   return {
     db,
